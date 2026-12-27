@@ -1,0 +1,50 @@
+/* Dream Village Honey — info pages (contact, shipping & returns, privacy, terms). Same tokens as the site. */
+.info-hero{position:relative;color:var(--white);background:radial-gradient(ellipse 70% 90% at 20% 40%,#0F3A2B 0%,#0A2D21 55%,#061E16 100%);overflow:hidden;isolation:isolate}
+.info-hero-copy{padding-top:clamp(150px,18vh,210px);padding-bottom:calc(var(--wh) + clamp(48px,7vw,96px))}
+.info-hero h1{font-size:clamp(2.8rem,5.4vw,5.6rem);line-height:1.03;letter-spacing:-.015em;max-width:12em}
+.info-intro{font-size:clamp(1.1rem,1rem + .45vw,1.4rem);line-height:1.55;max-width:32em;margin:1.6rem 0 0;color:rgba(255,252,245,.9)}
+.info-hero .wave{position:absolute;left:0;right:0;bottom:-1px;width:100%;height:var(--wh);display:block}
+.info-body{background:var(--cream);padding:clamp(40px,5vw,72px) 0 var(--section)}
+.info-grid{display:grid;grid-template-columns:minmax(0,15rem) minmax(0,46rem);gap:clamp(32px,6vw,110px);justify-content:center}
+.info-toc{position:sticky;top:120px;align-self:start;font-size:.95rem}
+.info-toc p{font-weight:700;font-size:.78rem;letter-spacing:.16em;text-transform:uppercase;margin-bottom:.8rem}
+.info-toc ol{list-style:none;margin:0;padding:0;border-left:1px solid var(--line)}
+.info-toc a{display:block;padding:7px 0 7px 16px;text-decoration:none;color:var(--ink-soft)}
+.info-toc a:hover{color:var(--forest);box-shadow:inset 2px 0 0 var(--gold)}
+.info-sec{padding:0 0 clamp(36px,4vw,56px);scroll-margin-top:110px}
+.info-sec+.info-sec{border-top:1px solid var(--line);padding-top:clamp(36px,4vw,56px)}
+.info-sec h2{font-size:clamp(1.8rem,2.6vw,2.5rem);margin-bottom:1.1rem}
+.info-sec h3{font-size:1.3rem;margin-bottom:.5rem}
+.info-sec p,.info-sec li{color:var(--ink-soft)}
+.info-sec a{color:var(--forest);text-decoration-color:var(--gold);text-underline-offset:3px}
+.info-sec ul,.info-sec ol{padding-left:1.2em;margin:0 0 1em}.info-sec li{margin:.35em 0}
+.info-steps li::marker{color:var(--amber);font-weight:700}
+.info-dl{margin:0 0 1.2rem;border-top:1px solid var(--line)}
+.info-dl div{display:grid;grid-template-columns:minmax(0,13rem) minmax(0,1fr);gap:8px 24px;padding:14px 0;border-bottom:1px solid var(--line)}
+.info-dl dt{font-weight:700;font-size:.8rem;letter-spacing:.1em;text-transform:uppercase;color:var(--forest);padding-top:3px}
+.info-dl dd{margin:0}
+.info-table{width:100%;border-collapse:collapse;font-size:.95rem;margin:0 0 1em}
+.info-table th{text-align:left;font-size:.76rem;letter-spacing:.1em;text-transform:uppercase;color:var(--forest);padding:10px 12px 10px 0;border-bottom:1.5px solid var(--forest)}
+.info-table td{vertical-align:top;padding:12px 12px 12px 0;border-bottom:1px solid var(--line);color:var(--ink-soft)}
+.contact-cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin-bottom:1.6rem}
+.contact-card{background:#FFFCF5;border:1px solid var(--line);border-radius:6px;padding:22px 24px}
+.contact-card p{margin:0 0 .4rem;font-weight:600;color:var(--forest)}
+.contact-card .small{font-weight:500;font-size:.92rem;color:var(--ink-soft)}
+.model-form{background:#FFFCF5;border:1px dashed rgba(11,61,46,.35);border-radius:6px;padding:20px 24px;font-size:.95rem}
+.model-form p{margin:.4em 0}
+.info-updated{font-size:.85rem;color:var(--ink-soft);margin-top:1rem}
+/* placeholders for company details still to fill in */
+mark.ph{background:rgba(212,160,23,.22);color:inherit;border-radius:3px;padding:0 4px;box-decoration-break:clone;-webkit-box-decoration-break:clone}
+.site-footer nav a[aria-current="page"]{color:var(--white)}
+@media (max-width:900px){
+  .info-grid{grid-template-columns:minmax(0,1fr)}
+  .info-toc{position:static;border-bottom:1px solid var(--line);padding-bottom:20px}
+  .info-toc ol{columns:2;column-gap:16px;border:0}.info-toc a{padding-left:0}
+}
+@media (max-width:600px){
+  .contact-cards{grid-template-columns:minmax(0,1fr)}
+  .info-dl div{grid-template-columns:minmax(0,1fr)}
+  .info-table thead{display:none}.info-table tr{display:block;border-bottom:1px solid var(--line);padding:10px 0}
+  .info-table td{display:block;border:0;padding:3px 0}.info-table td:first-child{font-weight:700;color:var(--forest)}
+  .info-toc ol{columns:1}
+}
