@@ -854,3 +854,16 @@ h1,h2,h3{overflow-wrap:break-word;hyphens:manual}
 .btn-pill::after,.nav a.nav-shop::before{width:60%;left:-75%;background:linear-gradient(100deg,rgba(255,255,255,0) 0%,rgba(255,250,228,.16) 35%,rgba(255,250,228,.38) 50%,rgba(255,250,228,.16) 65%,rgba(255,255,255,0) 100%);transition:left 1.9s cubic-bezier(.25,.6,.3,1)}
 .btn-pill:hover::after,.nav a.nav-shop:hover::before{left:130%}
 @media (min-width:901px){.site-header .header-actions{padding-right:max(0px,calc(140px - (100vw - min(100vw,var(--max)))/2 - var(--gutter)))}}
+
+/* v1.0: phones and tablets: pinned scenes as tall as the screen without the address bar; text stays above that bar */
+.is-touch .dive:not(.no-pin) .dive-sticky,.is-touch .journey6:not(.no-pin) .j6-sticky{height:100vh;height:100lvh}
+.is-touch .dive-skip,.is-touch .journey6 .j6-skip{margin-bottom:calc(100lvh - 100dvh)}
+.is-touch .dive:not(.no-pin) .dive-caps,.is-touch .journey6:not(.no-pin) .j6-caps,.is-touch .journey6:not(.no-pin) .j6-intro{margin-bottom:calc(100lvh - 100svh)}
+.is-touch.stepping{scroll-snap-type:none}
+.is-touch .dive:not(.no-pin),.is-touch .journey6:not(.no-pin){scroll-snap-stop:always}
+.tap-sound{position:fixed;left:50%;bottom:22px;z-index:70;transform:translateX(-50%);display:flex;align-items:center;gap:.6rem;min-height:48px;padding:0 1.35rem 0 1.1rem;border:1px solid #E6BC45;border-radius:999px;background:rgba(7,42,32,.92);color:#fffcf5;font:600 .98rem/1 var(--sans);white-space:nowrap;box-shadow:0 10px 30px rgba(0,0,0,.35);cursor:pointer}
+.tap-sound svg{color:#E6BC45;flex:none}
+.tap-sound[hidden]{display:none}
+.tap-sound:focus-visible{outline:2px solid #E6BC45;outline-offset:3px}
+@media print{.tap-sound{display:none}}
+@media (max-width:760px){.dive-caps li{left:var(--gutter);right:var(--gutter);text-wrap:balance}}

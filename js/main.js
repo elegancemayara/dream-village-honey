@@ -16,7 +16,17 @@
   var mq = window.matchMedia('(prefers-reduced-motion: reduce)');
   if (store.get('calm')) root.classList.add('calm');
   if (store.get('hideNotes')) root.classList.add('hide-notes');
-  var calm = function () { return mq.matches || root.classList.contains('calm'); };
+  /* v1.0: a visitor whose phone asks for less motion still gets a calm page, but can choose the full experience with one tap */
+  function motionOn() {
+    root.classList.add('motion-ok');
+    $$('link[rel="stylesheet"]').forEach(function (k) { try { Array.prototype.forEach.call(k.sheet.cssRules, function (q) { if (q.media && /prefers-reduced-motion/.test(q.media.mediaText)) q.media.mediaText = 'not all'; }); } catch (e) {} });
+  }
+  if (mq.matches && store.get('motion')) motionOn();
+  var calm = function () { return (mq.matches && !root.classList.contains('motion-ok')) || root.classList.contains('calm'); };
+  /* v1.0: phones and tablets. The pinned scenes keep the height of the screen without the address bar, so nothing jumps when that bar slides away */
+  var touchMq = window.matchMedia('(hover: none) and (pointer: coarse)');
+  if (touchMq.matches) root.classList.add('is-touch');
+  function pinH(sec) { var st = sec.firstElementChild; return (st && st.offsetHeight) || window.innerHeight; }
   var small = function () { return window.innerWidth < 768; };
 
   /* toast */
@@ -99,10 +109,17 @@
       return { el: el, img: el.querySelector('img'), fx: +f[0], fy: +f[1], step: +(el.getAttribute('data-step') || 0), idx: Array.prototype.indexOf.call(rootEl.children, el) };
     });
     var W = 0, H = 0, vw = 0, vh = 0, A = +(rootEl.getAttribute('data-a') || 3840 / 2161), N = layers.length, L = 1 / N, moving = false;
+    var K0 = K;
     function layout() {
-      vw = window.innerWidth; vh = window.innerHeight;
+      vw = window.innerWidth; vh = (!calm() && rootEl.offsetHeight) || window.innerHeight;
       W = Math.max(vw, vh * A); H = W / A;
+      /* v1.0: never lay a photo out larger than its own pixels: on a phone that made layers of 10,000 px wide, which stutter */
+      K = touchMq.matches ? clamp(3840 / (W * (window.devicePixelRatio || 1)), 1, K0) : K0;
+      var port = vw / vh < 0.8;
       layers.forEach(function (l) {
+        /* v1.0: a standing phone shows about a quarter of a photo's width: data-fp says which part matters there */
+        var fp = l.el.getAttribute('data-fp'), f0 = (l.el.getAttribute('data-f') || '.5,.5').split(',');
+        l.fx = port && fp ? +fp : +f0[0];
         /* v0.9: a wide ('breed') photo keeps its own shape, so it is not cropped back to 16:9 */
         var a = +(l.img.getAttribute('data-wide-a') || 0) || A;
         l.W = Math.max(vw, vh * a); l.H = l.W / a;
@@ -113,7 +130,7 @@
       var top = 0; moving = false;
       layers.forEach(function (l, i) {
         var s0 = i === 0 ? 0 : (i - ov) * L, span = i === N - 1 ? 1 - s0 : (i === 0 ? L : L * (1 + ov));
-        var z = clamp((p - s0) / span, 0, 1), k = 1 + (Z - 1) * Math.pow(Math.min(1, (+(l.img.getAttribute('data-wide-a') || 0) || A) / (vw / vh)), 2) * z, e = z * z * (3 - 2 * z);
+        var z = clamp((p - s0) / span, 0, 1), k = 1 + (Z - 1) * (vw / vh < 0.8 ? 0.45 : 1) * Math.pow(Math.min(1, (+(l.img.getAttribute('data-wide-a') || 0) || A) / (vw / vh)), 2) * z, e = z * z * (3 - 2 * z);
         var op = i === 0 ? 1 : (mode === 'dissolve' ? smooth((i - 0.86) * L, (i + 0.08) * L, p) : smooth(s0, i * L, p));
         var hidden = op <= 0 || (i < N - 1 && p >= (i + 1 + (mode === 'dissolve' ? 0.1 : 0)) * L);
         if (mode === 'dissolve' && i > 0 && op > 0.03 && op < 0.97) moving = true;
@@ -330,7 +347,7 @@
     if (!pinned) return;
     var r = dive.getBoundingClientRect(), vh = window.innerHeight;
     if (r.bottom < -vh * 0.2 || r.top > vh * 1.2) return;
-    var p = clamp(-r.top / (r.height - vh), 0, 1);
+    var p = clamp(-r.top / (r.height - pinH(dive)), 0, 1);
     document.documentElement.classList.toggle('over-dive', r.top <= 10 && r.bottom > vh * 0.5 && p < 0.8);
     diveSound(p);   /* v0.8e: also when the page arrives at the dive and p has not changed yet */
     if (Math.abs(p - lastP) < 0.0005) return; lastP = p;
@@ -343,7 +360,7 @@
     diveSound(p);
     dark.style.opacity = (smooth(0.8, 0.95, p) * 0.85).toFixed(3);
     
-    var hex = smooth(0.79, 1, p) * Math.hypot(vw, vh) * 0.62 / 0.866;
+    var hex = smooth(0.79, 1, p) * Math.hypot(vw, pinH(dive)) * 0.62 / 0.866;
     forestLayer.style.setProperty('--hex', hex.toFixed(1) + 'px');
     forestLayer.style.setProperty('--reveal', smooth(0.9, 1, p).toFixed(3));
   }
@@ -367,6 +384,7 @@
     if (!nVoice) return;   /* v0.8b: nature sound without the narrator */
     if (nAudio) { var old = nAudio; var f = setInterval(function () { old.volume = Math.max(0, old.volume - 0.08); if (old.volume <= 0.01) { old.pause(); clearInterval(f); } }, 30); }
     var a = clip(name); if (a.dead) { nAudio = null; return; }
+    a.muted = false;
     a.currentTime = 0; a.volume = 0.65; nAudio = a;
     setTimeout(function () { if (nAudio === a && nOn) a.play().then(soundOk, soundBlocked); }, 60);
   }
@@ -381,7 +399,7 @@
      so the hum and the forest never click or drop out where the file restarts. */
   function looper(name) {
     var X = 1.5, els = [0, 1].map(function () { var au = new Audio(); au.preload = 'none'; au.src = 'assets/audio/' + name + '.mp3'; au.volume = 0; return au; });
-    var L = { volume: 0, paused: true, dead: false, cur: 0, t0: 0 };
+    var L = { els: els, volume: 0, paused: true, dead: false, cur: 0, t0: 0 };
     els.forEach(function (au) { au.addEventListener('error', function () { L.dead = true; }); });
     function mix() {
       var a = els[L.cur], b = els[1 - L.cur], w = 1;
@@ -435,7 +453,7 @@
     setAmb(A.forest, 1 - hive);   /* v0.8a: the forest plays through the whole site; only inside the comb dive the hive hum takes over */
     if (r.top <= vh * 0.08 && r.bottom > vh * 0.5 && pinned && p <= 0.79 && !diveChain.moving()) { var c = dCapIdx(); if (c >= 0) speak('d0' + (c + 1)); }
     /* v0.7x: the forest is narrated too: the dream line once the forest has opened, then the story when its text is on screen */
-    if (inDive && p >= 0.93) speak('f01');
+    if (pinned ? inDive && p >= 0.93 : inView(document.getElementById('dream-title'), 0.8, 0.1)) speak('f01');
     var fl = fLead.getBoundingClientRect(); if (fl.top < vh * 0.82 && fl.bottom > 0 && nLast !== 'f03') speak('f02');   /* v0.8c: as soon as the text is on screen */
   }
   /* v0.7y: sound is ON by default; visitors turn it off with the button. Browsers only allow sound after the first
@@ -464,12 +482,21 @@
     if (i === PCHAIN.length - 1) return;
     clip(n).addEventListener('ended', function () { if (nOn && nLast === n && inView(pSec, 0.6, 0.4)) speak(PCHAIN[i + 1]); });
   });
+  /* v1.0: iPhones want every sound started once from a tap; do that silently for all lines, so later lines may start by themselves */
+  var primed = false;
+  function primeAudio() {
+    if (primed) return; primed = true;
+    var t = new Audio(); t.volume = 0.5; if (t.volume === 0.5) return;   /* only iOS ignores the volume */
+    var all = allClips.map(clip).concat(amb.hive.els, amb.forest.els);
+    all.forEach(function (a) { a.muted = true; var q = a.play(); if (q) q.then(function () { if (a.muted) { a.pause(); a.currentTime = 0; a.muted = false; } }, function () { a.muted = false; }); });
+  }
   function soundHere() {
     if (!nOn) return;
     setTimeout(voiceCheck, 50);
     preloadVoices();
     nLast = '';
     var dr = dive.getBoundingClientRect();
+    primeAudio();
     diveSound(dr.top < innerHeight && dr.bottom > 0 ? (lastP < 0 ? 0 : lastP) : 1);
     jLast = -1; onJourney();
   }
@@ -501,7 +528,12 @@
     });
   }
   syncVoice();
-  ['pointerdown', 'keydown', 'touchend'].forEach(function (t) { window.addEventListener(t, unlock, { capture: true, passive: true }); });
+  /* v1.0: with a finger, browsers only count a finished tap (not the first touch, not a swipe) */
+  ['pointerdown', 'keydown', 'touchend', 'click'].forEach(function (t) { window.addEventListener(t, function (ev) {
+    if (t === 'pointerdown' && ev.pointerType !== 'mouse') return;
+    if (t === 'touchend' && navigator.userActivation && !navigator.userActivation.hasBeenActive) return;
+    unlock(ev);
+  }, { capture: true, passive: true }); });
   syncBtns();
   nBtns.forEach(function (b2) { b2.classList.add('needs-tap'); b2.querySelector('.j6-sound-t').textContent = 'Tap for sound'; });
   nBtns.forEach(function (btn) { btn.addEventListener('click', function () {
@@ -530,7 +562,7 @@
     if (!jPinned) return;
     var r = jSec.getBoundingClientRect(), vh = window.innerHeight;
     if (r.bottom < -vh * 0.2 || r.top > vh * 1.2) return;
-    var p = clamp(-r.top / (r.height - vh), 0, 1);
+    var p = clamp(-r.top / (r.height - pinH(jSec)), 0, 1);
     /* v0.7x: speak only once the journey fills the screen (it used to start while the forest was still in view) */
     if (r.top <= vh * 0.04 && r.bottom >= vh * 0.96 && jStep >= 0 && !jChain.moving()) narrate(jStep);
     if (Math.abs(p - jLast) < 0.0004) return; jLast = p;
@@ -602,6 +634,7 @@
     var secs = $$('main > section').concat([$('.site-footer')]); slow = [];
     secs.forEach(function (sec) {
       var top = sec.getBoundingClientRect().top + window.scrollY, h = sec.offsetHeight, run = h - vh;
+      if (sec === dive || sec === jSec) run = h - pinH(sec);
       if (sec.classList.contains('dive') && pinned) { diveChain.pathStops(0.45).map(function (q) { return q * 0.8; }).concat([1]).forEach(function (f) { list.push(top + run * f); }); slow.push([top + run * 0.6, top + run + 2, 3400]); }
       else if (sec.classList.contains('journey6') && jPinned) { for (var fi = 0; fi < jChain.n; fi++) list.push(top + run * (fi === 0 ? 0 : Math.min(1, (fi + 0.12) / jChain.n * 0.97))); slow.push([top - 2, top + run + 2, 2300]); }
       else if (sec.classList.contains('honey')) { var wh = sec.querySelector('.wave-carry').getBoundingClientRect().height; list.push(top + wh + wh * 0.55 + 30 - 20); }
@@ -892,7 +925,7 @@
     var vh = window.innerHeight, maxY = document.documentElement.scrollHeight - vh;
     var sec = el.closest('main > section') || el, top = sec.getBoundingClientRect().top + window.scrollY, run = sec.offsetHeight - vh, y = top;
     if (id === 'honey') { var wc = sec.querySelector('.wave-carry'), wh = wc ? wc.getBoundingClientRect().height : 0; y = top + wh + wh * 0.55 + 30 - 20; }
-    else if (id === 'forest' && pinned) { y = dive.getBoundingClientRect().top + window.scrollY + dive.offsetHeight - vh; }
+    else if (id === 'forest' && pinned) { y = dive.getBoundingClientRect().top + window.scrollY + dive.offsetHeight - pinH(dive); }
     else if (id === 'forest') { y = dive.querySelector('.dive-forest').getBoundingClientRect().top + window.scrollY; }
     return Math.round(clamp(y, 0, maxY));
   }
@@ -943,6 +976,101 @@
     if (!dir || (e.target.closest && e.target.closest('a, button')) && k === ' ') return;
     e.preventDefault(); if (!anim) stepPage(dir);
   });
+
+  /* v1.0: phones and tablets get the same steps as the laptop inside the two camera journeys: one swipe is one photo, with
+     its own line and voice, and the camera moves at the same calm pace. Everywhere else the page scrolls freely. */
+  var tStart = null, tQueue = 0, tDown = false, tIdle, tRun = 0, tDir = 1, tLastY = window.scrollY, tSec = null;
+  function touchSteps() { return touchMq.matches && !calm() && !paging(); }
+  function pinnedNow() {
+    var hit = null;
+    [dive, jSec].forEach(function (sec) { var b = sec.getBoundingClientRect(); if (b.top <= 2 && b.bottom >= pinH(sec) - 2) hit = sec; });
+    return hit;
+  }
+  function secStops(sec) {
+    var top = sec.getBoundingClientRect().top + window.scrollY, run = sec.offsetHeight - pinH(sec);
+    var f = sec === dive ? diveChain.pathStops(0.45).map(function (q) { return q * 0.8; }).concat([1])
+      : Array.apply(null, Array(jChain.n)).map(function (_, i) { return i === 0 ? 0 : (i === jChain.n - 1 ? 1 : Math.min(1, (i + 0.12) / jChain.n * 0.97)); });   /* the last photo ends where the section ends, so the next swipe leaves it */
+    return f.map(function (q) { return Math.round(top + run * q); });
+  }
+  function nextStop(sec, dir) {
+    var y = window.scrollY, st = secStops(sec), i;
+    if (dir > 0) { for (i = 0; i < st.length; i++) if (st[i] > y + 8) return st[i]; }
+    else for (i = st.length - 1; i >= 0; i--) if (st[i] < y - 8) return st[i];
+    return null;
+  }
+  function glide(y, dur) {
+    var from = window.scrollY, d = y - from, t0 = performance.now(), id = ++tRun;
+    if (Math.abs(d) < 2) return;
+    anim = true; root.classList.add('stepping');
+    (function step(t) {
+      if (id !== tRun) return;
+      var k = clamp((t - t0) / dur, 0, 1);
+      window.scrollTo(0, from + d * (0.5 - 0.5 * Math.cos(Math.PI * k)));
+      if (k < 1) return requestAnimationFrame(step);
+      anim = null; var q = tQueue; tQueue = 0;
+      if (q && !tDown) touchStep(q);
+    })(t0);
+  }
+  function touchStep(dir) {
+    var sec = pinnedNow(); if (!sec) return;
+    if (anim) { tQueue = dir; return; }
+    var y = nextStop(sec, dir); if (y !== null) glide(y, sec === dive ? 2400 : 1900);
+  }
+  function settle() {                                 /* arrived with a loose swing: finish on the nearest whole photo */
+    if (!touchSteps() || anim || tDown || !cartEl.hidden) return;
+    var sec = pinnedNow(), fresh = sec !== tSec; tSec = sec; root.classList.toggle('stepping', !!sec); if (!sec) return;
+    var y = window.scrollY, st = secStops(sec), near = st.reduce(function (a, b) { return Math.abs(b - y) < Math.abs(a - y) ? b : a; });
+    if (Math.abs(near - y) <= 4) return;
+    glide(fresh ? st[tDir > 0 ? 0 : st.length - 1] : near, 900);   /* coming in from above always starts at the first photo, from below at the last */
+  }
+  window.addEventListener('scroll', function () { var y = window.scrollY; if (Math.abs(y - tLastY) > 2) { tDir = y > tLastY ? 1 : -1; tLastY = y; } clearTimeout(tIdle); tIdle = setTimeout(settle, 160); }, { passive: true });
+  [dive, jSec].forEach(function (sec) {
+    sec.addEventListener('touchstart', function (e) {
+      tDown = true;
+      tStart = touchSteps() && e.touches.length === 1 && pinnedNow() === sec && !blocked(e) ? { x: e.touches[0].clientX, y: e.touches[0].clientY, own: null } : null;
+    }, { passive: true });
+    sec.addEventListener('touchmove', function (e) {
+      if (!tStart || e.touches.length > 1) { tStart = null; return; }
+      var dx = e.touches[0].clientX - tStart.x, dy = tStart.y - e.touches[0].clientY;
+      if (tStart.own === null) {
+        if (Math.abs(dy) < 3 && Math.abs(dx) < 3) return;
+        /* past the first or last photo the page simply scrolls on */
+        tStart.own = e.cancelable && Math.abs(dy) >= Math.abs(dx) && (!!anim || nextStop(sec, dy > 0 ? 1 : -1) !== null);
+      }
+      if (!tStart.own) return;
+      if (e.cancelable) e.preventDefault();
+      tStart.dy = dy;
+    }, { passive: false });
+    ['touchend', 'touchcancel'].forEach(function (n) { sec.addEventListener(n, function (e) {
+      if (e.touches.length) return;
+      tDown = false; var q = tStart; tStart = null;
+      if (q && q.own && Math.abs(q.dy || 0) > 24) touchStep(q.dy > 0 ? 1 : -1);
+      clearTimeout(tIdle); tIdle = setTimeout(settle, 160);
+    }, { passive: true }); });
+  });
+
+  /* v1.0: on a phone the small sound icon was easy to miss. One clear button until the sound is on; if the phone asks for
+     less motion, the same tap also turns the moving camera on. */
+  var tapBtn = document.createElement('button');
+  tapBtn.type = 'button'; tapBtn.className = 'tap-sound';
+  function tapLabel() {
+    var still = mq.matches && calm();
+    tapBtn.innerHTML = '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5H4zM15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg><span>' + (still ? 'Tap for sound and motion' : 'Tap for sound') + '</span>';
+  }
+  function tapShow() { tapBtn.hidden = !touchMq.matches || !((nLocked && nOn) || (mq.matches && calm())); }
+  tapLabel(); tapShow(); document.body.appendChild(tapBtn);
+  tapBtn.addEventListener('click', function () {
+    if (mq.matches && calm()) {
+      store.set('motion', true); store.set('calm', false); root.classList.remove('calm'); motionOn();
+      var keep = hero.getBoundingClientRect().bottom > 0 ? null : pinnedNearest();
+      setupDive(); onFlight(); heroScroll(); buildStops(); combCell();
+      if (keep) window.scrollTo(0, keep.getBoundingClientRect().top + window.scrollY);
+    }
+    if (!nOn) nBtns[0].click();
+    tapShow();
+  });
+  function pinnedNearest() { return $$('main > section').filter(function (x) { var b = x.getBoundingClientRect(); return b.top < window.innerHeight * 0.5 && b.bottom > window.innerHeight * 0.5; })[0] || null; }
+  setInterval(tapShow, 400);
 
   /* demo cart */
   var product = cfg.product || {}, cart = store.get('cart') || [];
@@ -1033,9 +1161,9 @@
   var ticking = false;
   window.addEventListener('scroll', function () {
     if (ticking) return; ticking = true;
-    requestAnimationFrame(function () { ticking = false; updateHeader(); heroScroll(); onDive(); onFlight(); touchDrop(); if (nOn) { var dr = dive.getBoundingClientRect(); if (!(dr.top < innerHeight && dr.bottom > 0)) diveSound(1); } voiceCheck(); });
+    requestAnimationFrame(function () { ticking = false; updateHeader(); heroScroll(); onDive(); onFlight(); touchDrop(); if (nOn) { var dr = dive.getBoundingClientRect(); if (!pinned || !(dr.top < innerHeight && dr.bottom > 0)) diveSound(1); } voiceCheck(); });
   }, { passive: true });
-  var rT; window.addEventListener('resize', function () { clearTimeout(rT); rT = setTimeout(function () { applyWide(); setupDive(); onFlight(); buildStops(); }, 150); });
+  var rT; var rW = window.innerWidth; window.addEventListener('resize', function () { if (touchMq.matches && window.innerWidth === rW) { clearTimeout(rT); rT = setTimeout(buildStops, 150); return; }   /* only the address bar moved */ rW = window.innerWidth; clearTimeout(rT); rT = setTimeout(function () { applyWide(); setupDive(); onFlight(); buildStops(); }, 150); });
   function loop(t) { tickHeroBee(t); tickFlight(t); requestAnimationFrame(loop); }
   updateHeader(); setupDive(); onFlight(); requestAnimationFrame(loop);
   /* v0.6h: once the page has loaded, fetch and decode every photo in the background,
