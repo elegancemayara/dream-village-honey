@@ -546,12 +546,15 @@
     fBee.style.display = fShow ? 'block' : 'none';
   }
   var beeLand = null, emergeT0 = -1, emerged = false, logoBee = $('.site-header .logo-bee');
+  /* v0.9g: phones and tablets scroll freely, without page stops: there the bee and the drop start as soon as the
+     taste heading is comfortably on screen */
+  function headSeen(vh) { var b = (fHead.querySelector('h2') || fHead).getBoundingClientRect(); return b.top > vh * 0.12 && b.top < vh * 0.72; }
   function tickFlight(t) {
     if (!fShow) return;
     var r = fSec.getBoundingClientRect(), vh = window.innerHeight;
     if (r.top > vh * 0.95 || r.bottom < vh * 0.05) { emerged = false; emergeT0 = -1; if (logoBee) logoBee.style.opacity = ''; }
     if (r.bottom < 0 || r.top > vh) return;
-    if (!emerged && Math.abs(r.top) < vh * 0.06) { emerged = true; emergeT0 = t; }
+    if (!emerged && (Math.abs(r.top) < vh * 0.06 || (!paging() && headSeen(vh)))) { emerged = true; emergeT0 = t; }
     var h = fHead.getBoundingClientRect(), w = r.width;
     var h2 = fHead.querySelector('h2') || fHead, h2r = h2.getBoundingClientRect(), ht = h2r.top;   /* v0.6m: it flies just above the big heading */
     /* v0.8d: the flight starts above "One place." and drifts calmly along the heading and back (one slow sweep is about 25 s),
@@ -762,13 +765,14 @@
     st.setProperty('--cms', (2 * W / S).toFixed(1) + 'px ' + (wh / S).toFixed(1) + 'px, 100% 100%');
   }
   window.addEventListener('load', combCell); window.addEventListener('resize', function () { setTimeout(combCell, 200); }); setTimeout(combCell, 300);
-  function honeyDrop() {
+  function honeyDrop(free) {
     if (dropBusy || calm()) return false;
     var img = $('.honey-visual img'), head = $('.flavour .section-head h2'); if (!img || !head) return false;
     var r = img.getBoundingClientRect(), nw = 1921, nh = 2400;
     var sc = Math.max(r.width / nw, r.height / nh), dw = nw * sc, dh = nh * sc;
     var ox = r.left + window.scrollX + (r.width - dw) * 0.5, oy = r.top + window.scrollY + (r.height - dh) * honeyFY(r.width, r.height);
-    if (oy + 2107 * sc - window.scrollY > window.innerHeight + 40 || oy + 2107 * sc - window.scrollY < -40) return false;
+    var tipY = oy + 2107 * sc - window.scrollY;
+    if (tipY > window.innerHeight + 40 || (!free && tipY < -40)) return false;
     var full = dripImgs.full, warmI = dripImgs.fullwarm, patch = dripImgs.patch;
     if (!full.complete || !warmI.complete || !patch.complete) return false;
     dropBusy = true;
@@ -822,7 +826,8 @@
       full.style.opacity = 1;
       full.style.transform = 'scale(' + (0.88 + 0.12 * w) + ',' + (0.2 + 0.8 * w) + ')';
     }
-    var t0 = performance.now(), T1 = DROP_STRETCH, SNAP = 320, hit = -1, coated = false, fallY0 = NECK * LMAX * sc;
+    var t0 = performance.now() - (tipY < 0 ? DROP_STRETCH : 0), T1 = DROP_STRETCH,   /* comb already scrolled away: skip the sag, the drop falls into view */
+        SNAP = 320, hit = -1, coated = false, fallY0 = NECK * LMAX * sc;
     var dist = hitY - sy0 - (ROWS - NECK) * sc - fallY0, G = 2 * Math.max(dist, 50) / (620 * 620);
     (function step(t) {
       var e = t - t0, busy = true;
@@ -855,6 +860,14 @@
       dropBusy = false;
     })(t0);
     return true;
+  }
+  var touchDropped = false, touchY = window.scrollY;
+  function touchDrop() {                              /* v0.9g: free scrolling: one drop each time you scroll down into the taste section */
+    var y = window.scrollY, down = y > touchY, vh = window.innerHeight; touchY = y;
+    if (paging() || calm()) return;
+    var r = fSec.getBoundingClientRect();
+    if (r.top > vh || r.bottom < 0) { touchDropped = false; return; }
+    if (down && !touchDropped && headSeen(vh) && honeyDrop(true)) touchDropped = true;
   }
   function stepPage(dir) {
     if (!stops.length) buildStops();
@@ -1020,7 +1033,7 @@
   var ticking = false;
   window.addEventListener('scroll', function () {
     if (ticking) return; ticking = true;
-    requestAnimationFrame(function () { ticking = false; updateHeader(); heroScroll(); onDive(); onFlight(); if (nOn) { var dr = dive.getBoundingClientRect(); if (!(dr.top < innerHeight && dr.bottom > 0)) diveSound(1); } voiceCheck(); });
+    requestAnimationFrame(function () { ticking = false; updateHeader(); heroScroll(); onDive(); onFlight(); touchDrop(); if (nOn) { var dr = dive.getBoundingClientRect(); if (!(dr.top < innerHeight && dr.bottom > 0)) diveSound(1); } voiceCheck(); });
   }, { passive: true });
   var rT; window.addEventListener('resize', function () { clearTimeout(rT); rT = setTimeout(function () { applyWide(); setupDive(); onFlight(); buildStops(); }, 150); });
   function loop(t) { tickHeroBee(t); tickFlight(t); requestAnimationFrame(loop); }
